@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FleetFlow — L&T PT&D Nukus</title>
+  <meta name="theme-color" content="#1e3a8a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FleetFlow" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- AUTH SCREEN -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 sm:p-8 space-y-6">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center p-1 overflow-hidden shrink-0">
+          <img src="https://upload.wikimedia.org/wikipedia/en/a/a1/Larsen%26Toubro_logo.svg" alt="L&T Logo" class="w-full h-full object-contain"
+               onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" />
+          <div class="hidden font-black text-blue-900 text-sm">L&amp;T</div>
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold text-slate-900 leading-tight">FleetFlow</h1>
+          <p class="text-xs text-slate-500">L&amp;T PT&amp;D — Nukus / Karakalpakstan</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-2xl text-sm font-bold">
+        <button id="tab-login" type="button" onclick="switchAuthTab('login')" class="py-2 rounded-xl bg-white shadow text-blue-700">Sign In</button>
+        <button id="tab-register" type="button" onclick="switchAuthTab('register')" class="py-2 rounded-xl text-slate-500">Register</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Email or Phone Number</label>
+          <input id="login-identifier" type="text" required placeholder="e.g. kunal.sarkar1@lntecc.com or +998..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-bold text-slate-600">4-Digit PIN</label>
+            <button type="button" onclick="toggleResetPinPanel()" class="text-xs font-bold text-blue-600 hover:text-blue-700">Forgot / Reset PIN?</button>
+          </div>
+          <input id="login-pin" type="password" inputmode="numeric" required placeholder="Enter your PIN" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow">Sign In</button>
+        <p class="text-[11px] text-center text-slate-400">Default Admin PIN: <span class="font-semibold text-slate-600">1234</span> (strictly verified)</p>
+      </form>
+
+      <!-- Forgot / Reset PIN Panel -->
+      <form id="reset-pin-form" onsubmit="handleResetPin(event)" class="space-y-3 hidden border-t border-slate-200 pt-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Reset 4-Digit PIN</h3>
+          <button type="button" onclick="toggleResetPinPanel(false)" class="text-xs font-bold text-slate-500 hover:text-slate-700">Back to Sign In</button>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Registered Email or Phone</label>
+          <input id="reset-identifier" type="text" required placeholder="e.g. name@lntecc.com or +998..." class="w-full px-4 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="flex gap-2 items-end">
+          <div class="flex-1">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Verification OTP</label>
+            <input id="reset-otp-input" type="text" required placeholder="4-digit OTP" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <button id="reset-otp-btn" type="button" onclick="sendResetPinOTP()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0">Send OTP</button>
+        </div>
+        <p id="reset-otp-hint" class="text-[11px] text-amber-600 hidden"></p>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">New 4-Digit PIN</label>
+          <input id="reset-new-pin" type="password" inputmode="numeric" maxlength="4" required placeholder="Enter new 4-digit PIN" class="w-full px-4 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">Update PIN</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" onsubmit="handleRegister(event)" class="space-y-3 hidden">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Full Name</label>
+          <input id="reg-name" type="text" required placeholder="Your full name" class="w-full px-4 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div id="reg-email-group">
+          <label class="block text-xs font-bold text-slate-600 mb-1">Email Address</label>
+          <input id="reg-email" type="email" required placeholder="name@lntecc.com" class="w-full px-4 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Phone (for Telegram)</label>
+            <input id="reg-phone" type="tel" required placeholder="+998 90 ..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Account Type</label>
+            <select id="reg-role" onchange="onRegRoleChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="Employee">User (Employee)</option>
+              <option value="Driver">Driver</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Create 4-Digit PIN</label>
+          <input id="reg-pin" type="password" inputmode="numeric" required placeholder="4-digit PIN" class="w-full px-4 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="flex gap-2 items-end">
+          <div class="flex-1">
+            <label id="reg-otp-label" class="block text-xs font-bold text-slate-600 mb-1">Email OTP</label>
+            <input id="reg-otp-input" type="text" required placeholder="4-digit OTP" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <button id="reg-otp-btn" type="button" onclick="sendRegOTP()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0">Send Email OTP</button>
+        </div>
+        <p id="reg-otp-hint" class="text-[11px] text-amber-600 hidden"></p>
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">Verify &amp; Create Account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APP SHELL -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row">
+    <!-- Sidebar -->
+    <aside class="lg:w-64 bg-slate-900 text-white flex flex-col shrink-0">
+      <div class="p-4 flex items-center gap-3 border-b border-slate-800">
+        <div class="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center overflow-hidden shrink-0">
+          <img src="https://upload.wikimedia.org/wikipedia/en/a/a1/Larsen%26Toubro_logo.svg" alt="L&T" class="w-full h-full object-contain"
+               onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" />
+          <span class="hidden font-black text-blue-900 text-xs">L&amp;T</span>
+        </div>
+        <div class="min-w-0">
+          <div class="font-extrabold text-sm leading-tight truncate">FleetFlow</div>
+          <div id="sidebar-user-name" class="text-xs text-slate-400 truncate">User</div>
+          <div id="sidebar-user-role" class="text-[10px] font-bold text-emerald-400 uppercase">Role</div>
+        </div>
+      </div>
+      <nav id="sidebar-nav" class="p-3 flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible"></nav>
+      <div class="mt-auto p-3 border-t border-slate-800 hidden lg:block">
+        <button id="btn-logout-desktop" type="button" onclick="logout()" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-xs font-bold transition">Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="view-title" class="text-lg font-extrabold text-slate-900">Dashboard</h2>
+          <p class="text-[11px] text-slate-500">L&amp;T PT&amp;D • Nukus Fleet Operations</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="flex bg-slate-100 p-0.5 rounded-xl text-[10px] font-extrabold border border-slate-200">
+            <button type="button" onclick="setLang('en')" class="lang-btn-en px-2.5 py-1 rounded-lg bg-white shadow text-blue-700">EN</button>
+            <button type="button" onclick="setLang('ru')" class="lang-btn-ru px-2.5 py-1 rounded-lg text-slate-500">RU</button>
+            <button type="button" onclick="setLang('uz')" class="lang-btn-uz px-2.5 py-1 rounded-lg text-slate-500">UZ</button>
+          </div>
+          <span id="cloud-badge" class="hidden sm:inline-block px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">EmailJS + Telegram + Wialon</span>
+          <button id="btn-logout-mobile" type="button" onclick="logout()" class="lg:hidden px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-bold">Sign Out</button>
+        </div>
+      </header>
+      <main id="main-view" class="p-4 sm:p-6 max-w-7xl w-full mx-auto"></main>
+    </div>
+  </div>
+
+  <!-- ASSIGN / POOL MODAL -->
+  <div id="assign-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="p-5 border-b border-slate-200 flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Assign Vehicle</h3>
+          <p id="assign-modal-subtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeAssignModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Start Odometer Reading (km) — Optional</label>
+          <input id="assign-start-odo" type="number" step="0.1" placeholder="e.g. 12450" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div id="assign-vehicle-list" class="space-y-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const EMAILJS_CONFIG = {
+      PUBLIC_KEY: "T4RrepK1pzk1bNdyo",
+      SERVICE_ID: "service_i7ghz9k",
+      TEMPLATE_ID: "template_wai3swp"
+    };
+
+    const TELEGRAM_BOT_CONFIG = {
+      BOT_TOKEN: "9111161422:AAGWwfKGd7gefxnnGZIe9osZeMwKM2PGJwc",
+      CHAT_ID: "5038700840"
+    };
+
+    const WIALON_CONFIG = {
+      BASE_URL: "https://my.fms.uz",
+      TOKEN: "78ccc1d37a06070c437e4e4ba36bdb6906AAB68EAE85CA38FAC30FBDDBE31FAE8A017141"
+    };
+
+    const ADMIN_EMAILS = [
+      "kunal.sarkar1@lntecc.com",
+      "tapassen@lntecc.com",
+      "jalgasbay.shamuratov@lntecc.com"
+    ];
+    const ALERT_ADMIN_EMAILS = [
+      "tapassen@lntecc.com",
+      "jalgasbay.shamuratov@lntecc.com"
+    ];
+
+    if (window.emailjs && EMAILJS_CONFIG.PUBLIC_KEY) {
+      try {
+        emailjs.init({ publicKey: EMAILJS_CONFIG.PUBLIC_KEY });
+      } catch (err) {
+        console.warn("EmailJS init failed:", err);
+      }
+    }
+
+    const DEFAULT_VEHICLES = [
+      { id: "V1", plate: "95 750 NBA", model: "ISUZU D-Max", year: 2026, vendor: "ARIST MCHJ", driver: "Medetov Murtaza", phone: "+998 99 497 09 97", status: "Available", lat: 42.4628, lng: 59.6184, ivms: "https://my.fms.uz/locator/index.html?t=78ccc1d37a06070c437e4e4ba36bdb6914AF416F61D4C2BA03B2ED1C3937E76B01FA7C2A" },
+      { id: "V2", plate: "95 790 NBA", model: "ISUZU D-Max", year: 2026, vendor: "ARIST MCHJ", driver: "Xudaynazarov Maxset", phone: "+998 90 574 66 43", status: "Available", lat: 42.4871, lng: 59.6215, ivms: "https://my.fms.uz/locator/index.html?t=78ccc1d37a06070c437e4e4ba36bdb692FB73FE007F0F0970A1C7918EDE8982A7739DC05" },
+      { id: "V3", plate: "95 711 NBA", model: "ISUZU D-Max", year: 2026, vendor: "ARIST MCHJ", driver: "Bekimbetov Nazarimbat", phone: "+998 99 470 78 90", status: "Available", lat: 42.4660, lng: 59.6042, ivms: "https://my.fms.uz/locator/index.html?t=78ccc1d37a06070c437e4e4ba36bdb69BF0A8E190581EC8267F1250827FD195162AA9F6A" },
+      { id: "V4", plate: "95 786 NBA", model: "ISUZU D-Max", year: 2026, vendor: "ARIST MCHJ", driver: "Sultanov Ulugbek", phone: "+998 91 373 14 21", status: "Available", lat: 42.4441, lng: 59.6462, ivms: "https://my.fms.uz/locator/index.html?t=78ccc1d37a06070c437e4e4ba36bdb694193DD954E8F474153D0238478DE0D7F281B20F6" },
+      { id: "V5", plate: "95 755 NBA", model: "ISUZU D-Max", year: 2026, vendor: "ARIST MCHJ", driver: "Doshbaev Berdax", phone: "+998 88 508 07 78", status: "Available", lat: 42.4530, lng: 59.6331, ivms: "https://my.fms.uz/locator/index.html?t=78ccc1d37a06070c437e4e4ba36bdb6979B934399ED34DF1C994EAD0461004C2E4B79D14" },
+      { id: "V6", plate: "95 716 NBA", model: "ISUZU D-Max", year: 2026, vendor: "ARIST MCHJ", driver: "Kidirbayev Vladimir", phone: "+998 93 360 81 99", status: "Available", lat: 42.5095, lng: 59.6810, ivms: "https://my.fms.uz/locator/index.html?t=78ccc1d37a06070c437e4e4ba36bdb69ED2FF78D21BB79DD637EA7C4CE0EE37E6DF8ADA6" },
+      { id: "V7", plate: "95 412 PBA", model: "Land Cruiser - White", year: 2013, vendor: "JASMINA NOKIS", driver: "Arzibaev Raxat", phone: "+998 93 777 64 64", status: "Available", lat: 42.4590, lng: 59.6130, ivms: "" },
+      { id: "V8", plate: "01 197 COA", model: "FOTON", year: 2026, vendor: "SEEWIN MCHJ", driver: "Allambergenov Sarsen", phone: "+998 99 545 53 10", status: "Available", lat: 42.4692, lng: 59.6265, ivms: "https://www.micodus.net/mtrack.html?v=2&access_token=0C244CFD1033A1E1D84B95EABEFE3F20&s=1" },
+      { id: "V9", plate: "95 301 KBA", model: "Land Cruiser - Black", year: 2013, vendor: "MOYSAM 010 MCHJ", driver: "Bayjanov Salamat", phone: "+998 93 367 01 10", status: "Available", lat: 42.4614, lng: 59.6078, ivms: "" }
+    ];
+
+    const DEFAULT_USERS = [
+      { id: "ADM-001", name: "Kunal Sarkar", email: "kunal.sarkar1@lntecc.com", phone: "+998 90 000 00 01", role: "Admin", pin: "1234" },
+      { id: "ADM-002", name: "Tapas Sen", email: "tapassen@lntecc.com", phone: "+998 90 000 00 02", role: "Admin", pin: "1234" },
+      { id: "ADM-003", name: "Jalgasbay Shamuratov", email: "jalgasbay.shamuratov@lntecc.com", phone: "+998 90 000 00 03", role: "Admin", pin: "1234" }
+    ];
+
+    const STORAGE_KEY = "fleetflow_lnt_ptd_v2";
+    const SESSION_KEY = "fleetflow_session_user_id";
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch (e) { saved = {}; }
+
+    const state = {
+      currentUser: null,
+      activeView: "dashboard",
+      activeIvmsVehicleId: "V1",
+      lang: saved.lang || "en",
+      mapProvider: "yandex",
+      generatedOTP: null,
+      resetPinOTP: null,
+      statementMonth: new Date().toISOString().slice(0, 7),
+      statementMode: "user",
+      selectedPendingIds: [],
+      assignModalIds: [],
+      vehicles: Array.isArray(saved.vehicles) && saved.vehicles.length ? saved.vehicles : DEFAULT_VEHICLES,
+      employees: Array.isArray(saved.employees) && saved.employees.length ? saved.employees : DEFAULT_USERS,
+      requests: Array.isArray(saved.requests) ? saved.requests : [],
+      logs: Array.isArray(saved.logs) ? saved.logs : [],
+      form: {
+        pickupName: "", pickupLat: 42.4602, pickupLng: 59.6166, pickupConfirmed: false,
+        dropName: "", dropLat: 42.5120, dropLng: 59.6850, dropConfirmed: false,
+        pinMode: "pickup",
+        startDate: new Date().toISOString().slice(0, 10), startTime: "09:00",
+        endDate: new Date().toISOString().slice(0, 10), endTime: "17:00",
+        start: "", end: "", passengers: 1, purpose: ""
+      }
+    };
+
+    const I18N = {
+      en: {
+        dashboard: "Admin Dashboard", approvals: "Admin Approvals", mapView: "Live Map View",
+        fleet: "Live Fleet & IVMS", book: "Request a Trip", compliance: "Compliance Logs",
+        statements: "Monthly Statements", users: "Registered Users", myrequests: "My Trips",
+        driver: "My Assigned Trips", signOut: "Sign Out",
+        pendingApproval: "Pending Approval", activeTrips: "Active Trips",
+        availVehicles: "Available Vehicles", regUsers: "Registered Users",
+        newTripReq: "New Trip Request", fromPickup: "From (Pickup — Map Verified)",
+        toDrop: "To (Destination — Map Verified)", useGPS: "Use My GPS",
+        adjPickup: "Adjust Pickup Pin", adjDrop: "Adjust Destination Pin",
+        startDate: "Start Date", startTime: "Start Time",
+        endDate: "End Date", endTime: "End Time",
+        numPassengers: "Number of Passengers", purpose: "Purpose",
+        purposePlaceholder: "Site visit, audit...", submitReq: "Submit Trip Request",
+        mapTitle: "Interactive Route Map", openIn: "Open in",
+        approveAssign: "Approve & Assign", reject: "Reject", complete: "Complete",
+        combineAssign: "Combine & Assign Selected",
+        pendingQueue: "Pending Approval Queue", poolHint: "Check similar trips to pool multiple requests onto the same vehicle.",
+        noPending: "No pending requests right now.",
+        activeRecent: "Active & Recent Trips", openLiveFleet: "Open Live Fleet →",
+        noTrips: "No trips recorded yet.",
+        thRequest: "Request", thRoute: "Route", thVehicle: "Vehicle / Driver",
+        thStatus: "Status", thActions: "Actions", exportCsv: "Export CSV"
+      },
+      ru: {
+        dashboard: "Панель администратора", approvals: "Согласование заявок", mapView: "Живая карта",
+        fleet: "Транспорт и IVMS", book: "Заказать поездку", compliance: "Журнал соответствия",
+        statements: "Месячные отчеты", users: "Пользователи", myrequests: "Мои поездки",
+        driver: "Назначенные поездки", signOut: "Выйти",
+        pendingApproval: "Ожидают одобрения", activeTrips: "Активные поездки",
+        availVehicles: "Свободные авто", regUsers: "Пользователи",
+        newTripReq: "Новая заявка на поездку", fromPickup: "Откуда (проверено по карте)",
+        toDrop: "Куда (проверено по карте)", useGPS: "Мой GPS",
+        adjPickup: "Точка посадки", adjDrop: "Точка назначения",
+        startDate: "Дата начала", startTime: "Время начала",
+        endDate: "Дата окончания", endTime: "Время окончания",
+        numPassengers: "Количество пассажиров", purpose: "Цель поездки",
+        purposePlaceholder: "Выезд на объект, аудит...", submitReq: "Отправить заявку",
+        mapTitle: "Интерактивная карта маршрута", openIn: "Открыть в",
+        approveAssign: "Одобрить и назначить", reject: "Отклонить", complete: "Завершить",
+        combineAssign: "Объединить и назначить",
+        pendingQueue: "Очередь заявок", poolHint: "Отметьте похожие заявки, чтобы объединить их на один автомобиль.",
+        noPending: "Нет заявок, ожидающих одобрения.",
+        activeRecent: "Активные и недавние поездки", openLiveFleet: "Открыть автопарк →",
+        noTrips: "Поездок пока нет.",
+        thRequest: "Заявка", thRoute: "Маршрут", thVehicle: "Авто / Водитель",
+        thStatus: "Статус", thActions: "Действия", exportCsv: "Экспорт CSV"
+      },
+      uz: {
+        dashboard: "Admin paneli", approvals: "So'rovlarni tasdiqlash", mapView: "Jonli xarita",
+        fleet: "Avtopark va IVMS", book: "Safar buyurtmasi", compliance: "Muvofiqlik jurnali",
+        statements: "Oylik hisobotlar", users: "Foydalanuvchilar", myrequests: "Mening safarlarim",
+        driver: "Biriktirilgan safarlar", signOut: "Chiqish",
+        pendingApproval: "Kutilmoqda", activeTrips: "Faol safarlar",
+        availVehicles: "Bo'sh mashinalar", regUsers: "Foydalanuvchilar",
+        newTripReq: "Yangi safar so'rovi", fromPickup: "Qayerdan (xaritada tasdiqlangan)",
+        toDrop: "Qayerga (xaritada tasdiqlangan)", useGPS: "Mening GPS",
+        adjPickup: "Jo'nash nuqtasi", adjDrop: "Manzil nuqtasi",
+        startDate: "Boshlanish sanasi", startTime: "Boshlanish vaqti",
+        endDate: "Tugash sanasi", endTime: "Tugash vaqti",
+        numPassengers: "Yo'lovchilar soni", purpose: "Safar maqsadi",
+        purposePlaceholder: "Obyektga tashrif, audit...", submitReq: "So'rov yuborish",
+        mapTitle: "Interaktiv marshrut xaritasi", openIn: "Ochish:",
+        approveAssign: "Tasdiqlash va biriktirish", reject: "Rad etish", complete: "Yakunlash",
+        combineAssign: "Birlashtirish va biriktirish",
+        pendingQueue: "Kutilayotgan so'rovlar", poolHint: "Bir nechta so'rovni bitta mashinaga birlashtirish uchun belgilang.",
+        noPending: "Hozircha kutilayotgan so'rovlar yo'q.",
+        activeRecent: "Faol va oxirgi safarlar", openLiveFleet: "Avtoparkni ochish →",
+        noTrips: "Hali safarlar yo'q.",
+        thRequest: "So'rov", thRoute: "Yo'nalish", thVehicle: "Mashina / Haydovchi",
+        thStatus: "Holat", thActions: "Amallar", exportCsv: "CSV eksport"
+      }
+    };
+
+    function t(key) {
+      return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          lang: state.lang,
+          vehicles: state.vehicles,
+          employees: state.employees,
+          requests: state.requests,
+          logs: state.logs
+        }));
+      } catch (e) {}
+    }
+
+    function showToast(msg, type = "info") {
+      const box = document.getElementById("toast-container");
+      if (!box) return;
+      const colors = {
+        success: "bg-emerald-600 text-white",
+        error: "bg-rose-600 text-white",
+        warning: "bg-amber-600 text-white",
+        info: "bg-slate-900 text-white"
+      };
+      const el = document.createElement("div");
+      el.className = `px-4 py-3 rounded-2xl shadow-xl text-xs font-bold ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }
+
+    function normalizeEmail(v) { return String(v || "").trim().toLowerCase(); }
+    function normalizePhone(v) { return String(v || "").replace(/[^\d]/g, ""); }
+    function isAdmin(u) {
+      return !!u && (u.role === "Admin" || ADMIN_EMAILS.includes(normalizeEmail(u.email)));
+    }
+    function isDriver(u) {
+      return !!u && u.role === "Driver";
+    }
+    function isSameUser(req, user) {
+      if (!req || !user) return false;
+      if (req.userId && user.id && req.userId === user.id) return true;
+      const rMail = normalizeEmail(req.userEmail);
+      const uMail = normalizeEmail(user.email);
+      if (rMail && uMail && rMail === uMail) return true;
+      const rPhone = normalizePhone(req.userPhone);
+      const uPhone = normalizePhone(user.phone);
+      return !!(rPhone && uPhone && rPhone === uPhone);
+    }
+
+    function switchAuthTab(tab) {
+      const isLogin = tab === "login";
+      document.getElementById("tab-login").className = isLogin
+        ? "py-2 rounded-xl bg-white shadow text-blue-700"
+        : "py-2 rounded-xl text-slate-500";
+      document.getElementById("tab-register").className = !isLogin
+        ? "py-2 rounded-xl bg-white shadow text-blue-700"
+        : "py-2 rounded-xl text-slate-500";
+      document.getElementById("login-form").classList.toggle("hidden", !isLogin);
+      document.getElementById("register-form").classList.toggle("hidden", isLogin);
+      const resetForm = document.getElementById("reset-pin-form");
+      if (resetForm) resetForm.classList.add("hidden");
+      onRegRoleChange();
+    }
+
+    function toggleResetPinPanel(show) {
+      const resetForm = document.getElementById("reset-pin-form");
+      const loginForm = document.getElementById("login-form");
+      if (!resetForm || !loginForm) return;
+      const shouldShow = typeof show === "boolean" ? show : resetForm.classList.contains("hidden");
+      resetForm.classList.toggle("hidden", !shouldShow);
+      loginForm.classList.toggle("hidden", shouldShow);
+      if (shouldShow) {
+        const loginId = document.getElementById("login-identifier")?.value?.trim();
+        const resetId = document.getElementById("reset-identifier");
+        if (loginId && resetId && !resetId.value) resetId.value = loginId;
+      }
+    }
+
+    function findUserByIdentifier(identifier) {
+      const idEmail = normalizeEmail(identifier);
+      const idPhone = normalizePhone(identifier);
+      return state.employees.find(u => {
+        const emailMatch = idEmail && normalizeEmail(u.email) === idEmail;
+        const phoneMatch = idPhone && normalizePhone(u.phone) === idPhone;
+        return emailMatch || phoneMatch;
+      });
+    }
+
+    async function sendResetPinOTP() {
+      const identifier = document.getElementById("reset-identifier").value.trim();
+      const user = findUserByIdentifier(identifier);
+      if (!user) {
+        showToast("No registered account found for that email or phone.", "error");
+        return;
+      }
+      const otp = String(Math.floor(1000 + Math.random() * 9000));
+      state.resetPinOTP = { userId: user.id, code: otp, expires: Date.now() + 10 * 60 * 1000 };
+      const hint = document.getElementById("reset-otp-hint");
+
+      if (user.role === "Driver") {
+        const sent = await sendTelegramOTP(user.phone, otp, "Driver PIN Reset");
+        hint.textContent = sent
+          ? "Telegram OTP sent to driver dispatch bot."
+          : `Telegram fallback OTP: ${otp}`;
+        hint.classList.remove("hidden");
+        showToast(sent ? "Telegram OTP sent!" : "Showing fallback OTP.", sent ? "success" : "warning");
+      } else {
+        const email = normalizeEmail(user.email);
+        const sent = await sendEmailNotification(
+          email,
+          "FleetFlow PIN Reset OTP",
+          `Your FleetFlow PIN reset OTP is: ${otp}\nValid for 10 minutes.`
+        );
+        hint.textContent = sent
+          ? `Reset OTP sent to ${email} (check Spam/Junk if needed).`
+          : `EmailJS fallback OTP: ${otp}`;
+        hint.classList.remove("hidden");
+        showToast(sent ? `OTP sent to ${email}` : "Showing fallback OTP.", sent ? "success" : "warning");
+      }
+    }
+
+    function handleResetPin(e) {
+      e.preventDefault();
+      const identifier = document.getElementById("reset-identifier").value.trim();
+      const otpInput = document.getElementById("reset-otp-input").value.trim();
+      const newPin = document.getElementById("reset-new-pin").value.trim();
+
+      if (!/^\d{4}$/.test(newPin)) {
+        showToast("New PIN must be exactly 4 digits.", "error");
+        return;
+      }
+      const user = findUserByIdentifier(identifier);
+      if (!user) {
+        showToast("Account not found.", "error");
+        return;
+      }
+      if (
+        !state.resetPinOTP ||
+        state.resetPinOTP.userId !== user.id ||
+        state.resetPinOTP.code !== otpInput ||
+        Date.now() > state.resetPinOTP.expires
+      ) {
+        showToast("Invalid or expired OTP. Click Send OTP first.", "error");
+        return;
+      }
+
+      user.pin = newPin;
+      state.resetPinOTP = null;
+      state.logs.unshift({
+        id: "LOG-" + Date.now(),
+        time: new Date().toLocaleString(),
+        actor: user.name,
+        action: "Reset 4-digit account PIN via OTP"
+      });
+      saveState();
+
+      document.getElementById("login-identifier").value = user.email || user.phone || identifier;
+      document.getElementById("login-pin").value = "";
+      document.getElementById("reset-pin-form").reset();
+      document.getElementById("reset-otp-hint").classList.add("hidden");
+      toggleResetPinPanel(false);
+      showToast("PIN updated! Sign in with your new 4-digit PIN.", "success");
+    }
+
+    function onRegRoleChange() {
+      const roleEl = document.getElementById("reg-role");
+      const role = roleEl ? roleEl.value : "Employee";
+      const emailInput = document.getElementById("reg-email");
+      const emailGroup = document.getElementById("reg-email-group");
+      const otpLabel = document.getElementById("reg-otp-label");
+      const otpBtn = document.getElementById("reg-otp-btn");
+      if (role === "Driver") {
+        if (emailInput) emailInput.required = false;
+        if (emailGroup) emailGroup.classList.add("hidden");
+        if (otpLabel) otpLabel.textContent = "Telegram Bot OTP";
+        if (otpBtn) otpBtn.textContent = "Send Telegram OTP";
+      } else {
+        if (emailInput) emailInput.required = true;
+        if (emailGroup) emailGroup.classList.remove("hidden");
+        if (otpLabel) otpLabel.textContent = "Email OTP";
+        if (otpBtn) otpBtn.textContent = "Send Email OTP";
+      }
+    }
+
+    async function sendEmailNotification(toEmail, subject, message) {
+      const cleanEmail = normalizeEmail(toEmail);
+      if (!cleanEmail) return false;
+      if (!window.emailjs || !EMAILJS_CONFIG.SERVICE_ID || !EMAILJS_CONFIG.TEMPLATE_ID) {
+        return false;
+      }
+      try {
+        await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, {
+          to_email: cleanEmail,
+          recipient_email: cleanEmail,
+          email: cleanEmail,
+          user_email: cleanEmail,
+          reply_to: cleanEmail,
+          subject: subject,
+          message: message
+        });
+        return true;
+      } catch (err) {
+        console.warn("EmailJS send failed:", err);
+        return false;
+      }
+    }
+
+    async function sendAdminRequestEmails(reqObj) {
+      const recipients = Array.from(new Set(
+        [...ADMIN_EMAILS, ...ALERT_ADMIN_EMAILS].map(normalizeEmail).filter(Boolean)
+      ));
+      const subject = `FleetFlow New Trip Request: ${reqObj.id} (${reqObj.userName})`;
+      const message = [
+        `A new trip request has been submitted in FleetFlow.`,
+        `Request ID: ${reqObj.id}`,
+        `Requested By: ${reqObj.userName} (${reqObj.userEmail || reqObj.userPhone || "N/A"})`,
+        `Route: ${reqObj.start} -> ${reqObj.end}`,
+        `Schedule: ${reqObj.startDate || ""} ${reqObj.startTime || ""} to ${reqObj.endDate || ""} ${reqObj.endTime || ""}`,
+        `Passengers: ${reqObj.passengers || 1}`,
+        `Purpose: ${reqObj.purpose || "General"}`
+      ].join("\n");
+
+      const results = await Promise.allSettled(
+        recipients.map(addr => sendEmailNotification(addr, subject, message))
+      );
+      const sentCount = results.filter(r => r.status === "fulfilled" && r.value).length;
+      if (sentCount > 0) {
+        showToast(`Admin email alert sent (${sentCount}/${recipients.length})`, "success");
+      } else {
+        showToast("Admin email could not be sent via EmailJS. Check template {{to_email}}.", "warning");
+      }
+    }
+
+    async function sendAssignmentUserEmail(reqObj, vehicle) {
+      const recipientEmail = normalizeEmail(reqObj.userEmail);
+      if (!recipientEmail) {
+        showToast("User has no email on file; skipped assignment email.", "warning");
+        return;
+      }
+      const subject = `FleetFlow Trip Approved & Assigned: ${reqObj.id}`;
+      const message = [
+        `Hello ${reqObj.userName || "User"},`,
+        `Your trip request ${reqObj.id} has been approved and assigned.`,
+        `Route: ${reqObj.start} -> ${reqObj.end}`,
+        `Schedule: ${reqObj.startDate || ""} ${reqObj.startTime || ""} to ${reqObj.endDate || ""} ${reqObj.endTime || ""}`,
+        `Vehicle: ${vehicle.model} (${vehicle.plate})`,
+        `Driver: ${vehicle.driver} (${vehicle.phone || ""})`,
+        reqObj.startOdometer ? `Start Odometer: ${reqObj.startOdometer} km` : ""
+      ].filter(Boolean).join("\n");
+
+      const ok = await sendEmailNotification(recipientEmail, subject, message);
+      if (ok) {
+        showToast(`Assignment email sent to ${recipientEmail}`, "success");
+      } else {
+        showToast(`Failed to email ${recipientEmail}. Check EmailJS template {{to_email}}.`, "warning");
+      }
+    }
+
+    async function sendTelegramOTP(phone, otp, roleLabel) {
+      if (!TELEGRAM_BOT_CONFIG.BOT_TOKEN || !TELEGRAM_BOT_CONFIG.CHAT_ID) return false;
+      const text = `🔐 FleetFlow ${roleLabel} OTP\nPhone: ${phone || "N/A"}\nOTP Code: ${otp}`;
+      const url = `https://api.telegram.org/bot${TELEGRAM_BOT_CONFIG.BOT_TOKEN}/sendMessage`;
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: TELEGRAM_BOT_CONFIG.CHAT_ID, text })
+        });
+        const data = await res.json();
+        return !!(data && data.ok);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function sendRegOTP() {
+      const role = document.getElementById("reg-role").value;
+      const phone = document.getElementById("reg-phone").value.trim();
+      const email = normalizeEmail(document.getElementById("reg-email").value);
+      const otp = String(Math.floor(1000 + Math.random() * 9000));
+      state.generatedOTP = { code: otp, role, email, phone, expires: Date.now() + 10 * 60 * 1000 };
+
+      const hint = document.getElementById("reg-otp-hint");
+      if (role === "Driver") {
+        const sent = await sendTelegramOTP(phone, otp, "Driver");
+        if (sent) {
+          hint.textContent = "Telegram OTP sent to driver dispatch bot.";
+          hint.classList.remove("hidden");
+          showToast("Telegram OTP sent!", "success");
+        } else {
+          hint.textContent = `Telegram fallback OTP: ${otp}`;
+          hint.classList.remove("hidden");
+          showToast("Telegram unreachable; showing fallback OTP.", "warning");
+        }
+      } else {
+        if (!email) {
+          showToast("Please enter your email address first.", "error");
+          return;
+        }
+        const sent = await sendEmailNotification(
+          email,
+          "FleetFlow Registration OTP",
+          `Your FleetFlow verification OTP is: ${otp}\nValid for 10 minutes.`
+        );
+        if (sent) {
+          hint.textContent = `Email OTP sent to ${email} (check Spam/Junk if needed).`;
+          hint.classList.remove("hidden");
+          showToast(`OTP sent to ${email}`, "success");
+        } else {
+          hint.textContent = `EmailJS fallback OTP: ${otp}`;
+          hint.classList.remove("hidden");
+          showToast("EmailJS failed; showing fallback OTP.", "warning");
+        }
+      }
+    }
+
+    function handleRegister(e) {
+      e.preventDefault();
+      const name = document.getElementById("reg-name").value.trim();
+      const role = document.getElementById("reg-role").value;
+      const email = normalizeEmail(document.getElementById("reg-email").value);
+      const phone = document.getElementById("reg-phone").value.trim();
+      const pin = document.getElementById("reg-pin").value.trim();
+      const otpInput = document.getElementById("reg-otp-input").value.trim();
+
+      if (!/^\d{4}$/.test(pin)) {
+        showToast("PIN must be exactly 4 digits.", "error");
+        return;
+      }
+      if (!state.generatedOTP || state.generatedOTP.code !== otpInput || Date.now() > state.generatedOTP.expires) {
+        showToast("Invalid or expired OTP. Click Send OTP first.", "error");
+        return;
+      }
+
+      const finalRole = ADMIN_EMAILS.includes(email) ? "Admin" : role;
+      const existingIdx = state.employees.findIndex(u =>
+        (email && normalizeEmail(u.email) === email) ||
+        (phone && normalizePhone(u.phone) === normalizePhone(phone))
+      );
+
+      const userObj = {
+        id: existingIdx >= 0 ? state.employees[existingIdx].id : "USR-" + String(Date.now()).slice(-5),
+        name,
+        email,
+        phone,
+        role: finalRole,
+        pin
+      };
+
+      if (existingIdx >= 0) {
+        state.employees[existingIdx] = userObj;
+      } else {
+        state.employees.push(userObj);
+      }
+      state.generatedOTP = null;
+      saveState();
+      loginUser(userObj, true);
+      showToast("Account registered & signed in!", "success");
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const identifier = document.getElementById("login-identifier").value.trim();
+      const pin = document.getElementById("login-pin").value.trim();
+      const idEmail = normalizeEmail(identifier);
+      const idPhone = normalizePhone(identifier);
+
+      const found = state.employees.find(u => {
+        const emailMatch = idEmail && normalizeEmail(u.email) === idEmail;
+        const phoneMatch = idPhone && normalizePhone(u.phone) === idPhone;
+        return (emailMatch || phoneMatch) && String(u.pin) === pin;
+      });
+
+      if (!found) {
+        showToast("Invalid credentials or PIN.", "error");
+        return;
+      }
+      loginUser(found, true);
+    }
+
+    function loginUser(user, persist = true) {
+      state.currentUser = user;
+      if (persist) {
+        try { localStorage.setItem(SESSION_KEY, user.id); } catch (e) {}
+      }
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("app-shell").classList.remove("hidden");
+      document.getElementById("sidebar-user-name").textContent = user.name;
+      document.getElementById("sidebar-user-role").textContent = user.role;
+
+      if (isAdmin(user)) {
+        state.activeView = "dashboard";
+      } else if (isDriver(user)) {
+        state.activeView = "driver";
+      } else {
+        state.activeView = "myrequests";
+      }
+      renderApp();
+    }
+
+    function logout() {
+      state.currentUser = null;
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      document.getElementById("app-shell").classList.add("hidden");
+      document.getElementById("auth-screen").classList.remove("hidden");
+    }
+
+    function setLang(lang) {
+      state.lang = lang;
+      saveState();
+      ["en", "ru", "uz"].forEach(code => {
+        const btn = document.querySelector(".lang-btn-" + code);
+        if (btn) {
+          btn.className = code === lang
+            ? `lang-btn-${code} px-2.5 py-1 rounded-lg bg-white shadow text-blue-700`
+            : `lang-btn-${code} px-2.5 py-1 rounded-lg text-slate-500`;
+        }
+      });
+      renderApp();
+    }
+
+    function setView(view) {
+      state.activeView = view;
+      renderApp();
+    }
+
+    function getNavItems() {
+      const u = state.currentUser;
+      if (isAdmin(u)) {
+        return [
+          { id: "dashboard", label: t("dashboard") },
+          { id: "approvals", label: t("approvals") },
+          { id: "map", label: t("mapView") },
+          { id: "fleet", label: t("fleet") },
+          { id: "book", label: t("book") },
+          { id: "compliance", label: t("compliance") },
+          { id: "statements", label: t("statements") },
+          { id: "users", label: t("users") }
+        ];
+      }
+      if (isDriver(u)) {
+        return [
+          { id: "driver", label: t("driver") },
+          { id: "fleet", label: t("fleet") }
+        ];
+      }
+      return [
+        { id: "myrequests", label: t("myrequests") },
+        { id: "book", label: t("book") },
+        { id: "map", label: t("mapView") }
+      ];
+    }
+
+    function renderApp() {
+      if (!state.currentUser) return;
+      const nav = document.getElementById("sidebar-nav");
+      const items = getNavItems();
+      if (!items.some(i => i.id === state.activeView)) {
+        state.activeView = items[0].id;
+      }
+      nav.innerHTML = items.map(item => `
+        <button type="button" onclick="setView('${item.id}')"
+          class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-left whitespace-nowrap transition ${
+            state.activeView === item.id ? "bg-blue-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+          }">${item.label}</button>
+      `).join("");
+
+      const currentItem = items.find(i => i.id === state.activeView) || items[0];
+      document.getElementById("view-title").textContent = currentItem.label;
+
+      const main = document.getElementById("main-view");
+      if (state.activeView === "dashboard") main.innerHTML = renderDashboard();
+      else if (state.activeView === "approvals") main.innerHTML = renderApprovals();
+      else if (state.activeView === "map") main.innerHTML = renderMapView();
+      else if (state.activeView === "fleet") main.innerHTML = renderFleetView();
+      else if (state.activeView === "book") main.innerHTML = renderBookForm();
+      else if (state.activeView === "compliance") main.innerHTML = renderCompliance();
+      else if (state.activeView === "statements") main.innerHTML = renderStatements();
+      else if (state.activeView === "users") main.innerHTML = renderUsers();
+      else if (state.activeView === "driver") main.innerHTML = renderDriverView();
+      else main.innerHTML = renderMyRequests();
+    }
+
+    function statusBadge(status) {
+      const map = {
+        Pending: "bg-amber-100 text-amber-800",
+        Approved: "bg-emerald-100 text-emerald-800",
+        Completed: "bg-blue-100 text-blue-800",
+        Rejected: "bg-rose-100 text-rose-800"
+      };
+      return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${map[status] || "bg-slate-100 text-slate-700"}">${status}</span>`;
+    }
+
+    function renderDashboard() {
+      const pending = state.requests.filter(r => r.status === "Pending").length;
+      const active = state.requests.filter(r => r.status === "Approved").length;
+      const avail = state.vehicles.filter(v => v.status === "Available").length;
+      return `
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200">
+            <div class="text-xs text-slate-500 font-bold">${t("pendingApproval")}</div>
+            <div class="text-3xl font-black text-amber-600 mt-1">${pending}</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200">
+            <div class="text-xs text-slate-500 font-bold">${t("activeTrips")}</div>
+            <div class="text-3xl font-black text-emerald-600 mt-1">${active}</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200">
+            <div class="text-xs text-slate-500 font-bold">${t("availVehicles")}</div>
+            <div class="text-3xl font-black text-blue-600 mt-1">${avail}</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200">
+            <div class="text-xs text-slate-500 font-bold">${t("regUsers")}</div>
+            <div class="text-3xl font-black text-slate-800 mt-1">${state.employees.length}</div>
+          </div>
+        </div>
+        ${renderTripsTable(state.requests, true)}
+      `;
+    }
+
+    function renderApprovals() {
+      const pending = state.requests.filter(r => r.status === "Pending");
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-extrabold text-slate-900">${t("pendingQueue")}</h3>
+              <p class="text-xs text-slate-500">${t("poolHint")}</p>
+            </div>
+            ${state.selectedPendingIds.length > 1 ? `
+              <button type="button" onclick="openAssignModal(state.selectedPendingIds)" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">${t("combineAssign")} (${state.selectedPendingIds.length})</button>
+            ` : ""}
+          </div>
+          ${pending.length ? `
+            <div class="space-y-3">
+              ${pending.map(r => `
+                <div class="p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                  <div class="flex items-start gap-3">
+                    <input type="checkbox" ${state.selectedPendingIds.includes(r.id) ? "checked" : ""} onchange="toggleSelectPending('${r.id}')" class="mt-1" />
+                    <div>
+                      <div class="font-extrabold text-sm text-slate-900">${r.id} • ${r.userName} <span class="text-xs font-normal text-slate-500">(${r.userEmail || r.userPhone || ""})</span></div>
+                      <div class="text-xs text-slate-600">${r.start} → ${r.end}</div>
+                      <div class="text-[11px] text-slate-400">${r.startDate || ""} ${r.startTime || ""} • Pax: ${r.passengers || 1} • ${r.purpose || ""}</div>
+                    </div>
+                  </div>
+                  <div class="flex gap-2">
+                    <button type="button" onclick="openAssignModal(['${r.id}'])" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">${t("approveAssign")}</button>
+                    <button type="button" onclick="rejectRequest('${r.id}')" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">${t("reject")}</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          ` : `<p class="text-sm text-slate-500">${t("noPending")}</p>`}
+        </div>
+      `;
+    }
+
+    function toggleSelectPending(id) {
+      if (state.selectedPendingIds.includes(id)) {
+        state.selectedPendingIds = state.selectedPendingIds.filter(x => x !== id);
+      } else {
+        state.selectedPendingIds.push(id);
+      }
+      renderApp();
+    }
+
+    function openAssignModal(reqIds) {
+      state.assignModalIds = Array.isArray(reqIds) ? reqIds : [reqIds];
+      const list = document.getElementById("assign-vehicle-list");
+      document.getElementById("assign-modal-subtitle").textContent =
+        `Assigning ${state.assignModalIds.length} request(s): ${state.assignModalIds.join(", ")}`;
+      document.getElementById("assign-start-odo").value = "";
+      list.innerHTML = state.vehicles.map(v => `
+        <div class="p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-extrabold text-sm text-slate-900">${v.model} <span class="text-xs text-blue-700">${v.plate}</span></div>
+            <div class="text-xs text-slate-500">${v.driver} • ${v.vendor}</div>
+            <div class="text-[11px] font-bold ${v.status === "Available" ? "text-emerald-600" : "text-amber-600"}">${v.status}</div>
+          </div>
+          <button type="button" onclick="confirmAssignVehicle('${v.id}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Assign</button>
+        </div>
+      `).join("");
+      document.getElementById("assign-modal").classList.remove("hidden");
+    }
+
+    function closeAssignModal() {
+      document.getElementById("assign-modal").classList.add("hidden");
+      state.assignModalIds = [];
+    }
+
+    async function confirmAssignVehicle(vehicleId) {
+      const vehicle = state.vehicles.find(v => v.id === vehicleId);
+      if (!vehicle) return;
+      const startOdo = document.getElementById("assign-start-odo").value.trim();
+      const targetIds = [...state.assignModalIds];
+      const assignedRequests = [];
+
+      state.requests = state.requests.map(r => {
+        if (!targetIds.includes(r.id)) return r;
+        const updated = {
+          ...r,
+          status: "Approved",
+          vehicleId: vehicle.id,
+          vehiclePlate: vehicle.plate,
+          vehicleModel: vehicle.model,
+          driverName: vehicle.driver,
+          driverPhone: vehicle.phone,
+          startOdometer: startOdo || r.startOdometer || "",
+          assignedAt: new Date().toISOString()
+        };
+        assignedRequests.push(updated);
+        return updated;
+      });
+
+      vehicle.status = "On Trip";
+      state.selectedPendingIds = state.selectedPendingIds.filter(id => !targetIds.includes(id));
+      state.logs.unshift({
+        id: "LOG-" + Date.now(),
+        time: new Date().toLocaleString(),
+        actor: state.currentUser ? state.currentUser.name : "Admin",
+        action: `Assigned ${vehicle.plate} (${vehicle.driver}) to ${targetIds.join(", ")}`
+      });
+
+      saveState();
+      closeAssignModal();
+      renderApp();
+      showToast(`Assigned ${vehicle.plate} to ${targetIds.join(", ")}`, "success");
+
+      for (const reqObj of assignedRequests) {
+        await sendAssignmentUserEmail(reqObj, vehicle);
+      }
+    }
+
+    function rejectRequest(reqId) {
+      state.requests = state.requests.map(r => r.id === reqId ? { ...r, status: "Rejected" } : r);
+      saveState();
+      renderApp();
+      showToast(`Request ${reqId} rejected.`, "info");
+    }
+
+    function completeRequest(reqId) {
+      const reqObj = state.requests.find(r => r.id === reqId);
+      if (!reqObj) return;
+      reqObj.status = "Completed";
+      reqObj.completedAt = new Date().toISOString();
+      if (reqObj.vehicleId) {
+        const v = state.vehicles.find(x => x.id === reqObj.vehicleId);
+        if (v) v.status = "Available";
+      }
+      saveState();
+      renderApp();
+      showToast(`Trip ${reqId} marked completed.`, "success");
+    }
+
+    function renderBookForm() {
+      const f = state.form;
+      return `
+        <form onsubmit="submitTripRequest(event)" class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 max-w-2xl">
+          <h3 class="font-extrabold text-slate-900">${t("newTripReq")}</h3>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">${t("fromPickup")}</label>
+              <input id="req-start" type="text" required value="${f.start}" placeholder="Nukus Office / Site" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">${t("toDrop")}</label>
+              <input id="req-end" type="text" required value="${f.end}" placeholder="Substation / Project Site" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">${t("startDate")}</label>
+              <input id="req-start-date" type="date" required value="${f.startDate}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">${t("startTime")}</label>
+              <input id="req-start-time" type="time" required value="${f.startTime}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">${t("endDate")}</label>
+              <input id="req-end-date" type="date" required value="${f.endDate}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">${t("endTime")}</label>
+              <input id="req-end-time" type="time" required value="${f.endTime}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">${t("numPassengers")}</label>
+              <input id="req-pax" type="number" min="1" max="15" value="${f.passengers}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">${t("purpose")}</label>
+              <input id="req-purpose" type="text" value="${f.purpose}" placeholder="${t("purposePlaceholder")}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <button type="submit" class="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow">${t("submitReq")}</button>
+        </form>
+      `;
+    }
+
+    async function submitTripRequest(e) {
+      e.preventDefault();
+      const u = state.currentUser;
+      if (!u) return;
+
+      const reqObj = {
+        id: "REQ-" + String(Date.now()).slice(-5),
+        userId: u.id,
+        userName: u.name,
+        userEmail: normalizeEmail(u.email),
+        userPhone: u.phone || "",
+        start: document.getElementById("req-start").value.trim(),
+        end: document.getElementById("req-end").value.trim(),
+        startDate: document.getElementById("req-start-date").value,
+        startTime: document.getElementById("req-start-time").value,
+        endDate: document.getElementById("req-end-date").value,
+        endTime: document.getElementById("req-end-time").value,
+        passengers: Number(document.getElementById("req-pax").value || 1),
+        purpose: document.getElementById("req-purpose").value.trim(),
+        status: "Pending",
+        createdAt: new Date().toISOString()
+      };
+
+      state.requests.unshift(reqObj);
+      state.logs.unshift({
+        id: "LOG-" + Date.now(),
+        time: new Date().toLocaleString(),
+        actor: u.name,
+        action: `Submitted trip request ${reqObj.id} (${reqObj.start} -> ${reqObj.end})`
+      });
+      saveState();
+
+      state.activeView = isAdmin(u) ? "approvals" : "myrequests";
+      renderApp();
+      showToast(`Trip request ${reqObj.id} submitted!`, "success");
+
+      await sendAdminRequestEmails(reqObj);
+    }
+
+    function renderTripsTable(rows, adminMode) {
+      if (!rows.length) {
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-sm text-slate-500">${t("noTrips")}</div>`;
+      }
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+              <tr>
+                <th class="p-3.5">${t("thRequest")}</th>
+                <th class="p-3.5">${t("thRoute")}</th>
+                <th class="p-3.5">${t("thVehicle")}</th>
+                <th class="p-3.5">${t("thStatus")}</th>
+                <th class="p-3.5">${t("thActions")}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rows.map(r => `
+                <tr>
+                  <td class="p-3.5 font-bold text-slate-900">${r.id}<div class="font-normal text-slate-500">${r.userName || ""}</div></td>
+                  <td class="p-3.5">${r.start} → ${r.end}<div class="text-[11px] text-slate-400">${r.startDate || ""} ${r.startTime || ""}</div></td>
+                  <td class="p-3.5">${r.vehiclePlate ? `${r.vehicleModel || ""} (${r.vehiclePlate})<div class="text-[11px] text-slate-500">${r.driverName || ""}</div>` : '<span class="text-slate-400">Unassigned</span>'}</td>
+                  <td class="p-3.5">${statusBadge(r.status)}</td>
+                  <td class="p-3.5 space-x-1.5 whitespace-nowrap">
+                    ${adminMode && r.status === "Pending" ? `<button type="button" onclick="openAssignModal(['${r.id}'])" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">Assign</button>` : ""}
+                    ${r.status === "Approved" ? `<button type="button" onclick="completeRequest('${r.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">${t("complete")}</button>` : ""}
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderMyRequests() {
+      const mine = state.requests.filter(r => isSameUser(r, state.currentUser));
+      return `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-slate-900">${t("myrequests")}</h3>
+            <button type="button" onclick="setView('book')" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">+ ${t("book")}</button>
+          </div>
+          ${renderTripsTable(mine, false)}
+        </div>
+      `;
+    }
+
+    function renderDriverView() {
+      const u = state.currentUser;
+      const mine = state.requests.filter(r =>
+        r.driverName && u && r.driverName.toLowerCase().includes(u.name.toLowerCase().split(" ")[0])
+      );
+      return renderTripsTable(mine.length ? mine : state.requests.filter(r => r.status === "Approved"), false);
+    }
+
+    function renderFleetView() {
+      return `
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${state.vehicles.map(v => `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="font-extrabold text-sm text-slate-900">${v.model}</div>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${v.status === "Available" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">${v.status}</span>
+              </div>
+              <div class="text-xs font-bold text-blue-700">${v.plate}</div>
+              <div class="text-xs text-slate-500">${v.driver} • ${v.phone}</div>
+              ${v.ivms ? `<a href="${v.ivms}" target="_blank" rel="noopener" class="inline-block text-xs font-bold text-blue-600 hover:underline">Open Live IVMS →</a>` : `<span class="text-[11px] text-slate-400">No IVMS link</span>`}
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function renderMapView() {
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-slate-900">${t("mapTitle")}</h3>
+            <button type="button" onclick="syncLiveWialonGPS()" class="px-3.5 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold">Sync Live GPS</button>
+          </div>
+          <p class="text-xs text-slate-500">Nukus / Karakalpakstan fleet coordinates are active. Use Live Fleet &amp; IVMS to open locator links.</p>
+        </div>
+      `;
+    }
+
+    async function syncLiveWialonGPS() {
+      try {
+        const res = await fetch("/.netlify/functions/wialon");
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.units)) {
+          showToast(`Synced ${data.units.length} Wialon units.`, "success");
+        } else {
+          showToast("Wialon proxy returned no units.", "warning");
+        }
+      } catch (e) {
+        showToast("Could not reach Wialon proxy.", "error");
+      }
+    }
+
+    function renderCompliance() {
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2">
+          <h3 class="font-extrabold text-slate-900">${t("compliance")}</h3>
+          ${state.logs.length ? state.logs.map(l => `
+            <div class="text-xs py-2 border-b border-slate-100 flex justify-between gap-3">
+              <span><strong class="text-slate-800">${l.actor}:</strong> ${l.action}</span>
+              <span class="text-slate-400 shrink-0">${l.time}</span>
+            </div>
+          `).join("") : `<p class="text-xs text-slate-500">No logs yet.</p>`}
+        </div>
+      `;
+    }
+
+    function renderStatements() {
+      const completed = state.requests.filter(r => r.status === "Completed" || r.status === "Approved");
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+          <h3 class="font-extrabold text-slate-900">${t("statements")}</h3>
+          <p class="text-xs text-slate-500">Total recorded trips in ${state.statementMonth}: ${completed.length}</p>
+          ${renderTripsTable(completed, false)}
+        </div>
+      `;
+    }
+
+    function renderUsers() {
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+              <tr><th class="p-3.5">Name</th><th class="p-3.5">Email</th><th class="p-3.5">Phone</th><th class="p-3.5">Role</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${state.employees.map(u => `
+                <tr>
+                  <td class="p-3.5 font-bold text-slate-900">${u.name}</td>
+                  <td class="p-3.5">${u.email || "-"}</td>
+                  <td class="p-3.5">${u.phone || "-"}</td>
+                  <td class="p-3.5">${u.role}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    (function initSession() {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      }
+      try {
+        const sessionId = localStorage.getItem(SESSION_KEY);
+        if (sessionId) {
+          const user = state.employees.find(u => u.id === sessionId);
+          if (user) {
+            loginUser(user, false);
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
+</body>
+</html>
