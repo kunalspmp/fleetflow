@@ -1,43 +1,55 @@
 // Netlify Serverless Function proxy for Wialon (my.fms.uz) to bypass browser CORS
-// Returns live GPS coordinates (lat, lng, speed, timestamp) for all avl_unit vehicles.
-// MiCODUS vehicles are intentionally left untouched.
+
+async function fetchJson(url) {
+  const res = await fetch(url, { headers: { Accept: "application/json, text/plain, */*" } });
+  const text = await res.text();
+  try {
+    return { httpStatus: res.status, data: JSON.parse(text), raw: text };
+  } catch {
+    return { httpStatus: res.status, data: null, raw: text.slice(0, 300) };
+  }
+}
 
 exports.handler = async function (event) {
   const headers = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type",
-    "Content-Type": "application/json"
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store"
   };
 
   if (event.httpMethod === "OPTIONS") {
     return { statusCode: 200, headers, body: "" };
   }
 
-  // Prefer Netlify environment variable WIALON_TOKEN; fall back to the shared token
   const token =
     process.env.WIALON_TOKEN ||
     "78ccc1d37a06070c437e4e4ba36bdb6906AAB68EAE85CA38FAC30FBDDBE31FAE8A017141";
   const baseUrl = (process.env.WIALON_BASE_URL || "https://my.fms.uz").replace(/\/$/, "");
 
+  let sid = null;
+
   try {
-    // 1. Login to Wialon using token
     const loginUrl = `${baseUrl}/wialon/ajax.html?svc=token/login&params=${encodeURIComponent(
       JSON.stringify({ token })
     )}`;
-    const loginRes = await fetch(loginUrl);
-    const loginData = await loginRes.json();
+    const login = await fetchJson(loginUrl);
 
-    if (!loginData || !loginData.eid) {
+    if (!login.data || !login.data.eid) {
       return {
         statusCode: 401,
         headers,
-        body: JSON.stringify({ ok: false, error: "Wialon login failed", details: loginData })
+        body: JSON.stringify({
+          ok: false,
+          error: "Wialon login failed",
+          httpStatus: login.httpStatus,
+          details: login.data || login.raw
+        })
       };
     }
 
-    const sid = loginData.eid;
+    sid = login.data.eid;
 
-    // 2. Fetch all avl_unit vehicles with last known GPS position (flag 1025 = base + pos)
     const searchParams = {
       spec: {
         itemsType: "avl_unit",
@@ -54,19 +66,28 @@ exports.handler = async function (event) {
     const searchUrl = `${baseUrl}/wialon/ajax.html?svc=core/search_items&sid=${encodeURIComponent(
       sid
     )}&params=${encodeURIComponent(JSON.stringify(searchParams))}`;
-    const searchRes = await fetch(searchUrl);
-    const searchData = await searchRes.json();
+    const search = await fetchJson(searchUrl);
 
-    const units = (searchData && Array.isArray(searchData.items) ? searchData.items : []).map(
-      (u) => ({
-        name: u.nm || "",
-        lat: u.pos ? u.pos.y : null,
-        lng: u.pos ? u.pos.x : null,
-        speed: u.pos ? u.pos.s : 0,
-        course: u.pos ? u.pos.c : 0,
-        timestamp: u.pos ? u.pos.t : null
-      })
-    );
+    if (!search.data || search.data.error) {
+      return {
+        statusCode: 502,
+        headers,
+        body: JSON.stringify({
+          ok: false,
+          error: "Wialon search_items failed",
+          details: search.data || search.raw
+        })
+      };
+    }
+
+    const units = (Array.isArray(search.data.items) ? search.data.items : []).map((u) => ({
+      name: u.nm || "",
+      lat: u.pos ? u.pos.y : null,
+      lng: u.pos ? u.pos.x : null,
+      speed: u.pos ? u.pos.s : 0,
+      course: u.pos ? u.pos.c : 0,
+      timestamp: u.pos ? u.pos.t : null
+    }));
 
     return {
       statusCode: 200,
@@ -79,5 +100,11 @@ exports.handler = async function (event) {
       headers,
       body: JSON.stringify({ ok: false, error: err.message || String(err) })
     };
+  } finally {
+    if (sid) {
+      try {
+        await fetch(`${baseUrl}/wialon/ajax.html?svc=core/logout&sid=${encodeURIComponent(sid)}`);
+      } catch {}
+    }
   }
 };
