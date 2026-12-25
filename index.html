@@ -161,7 +161,7 @@
           </div>
           <span id="cloud-badge" class="hidden sm:inline-block px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Sheets: Local Only</span>
           <button type="button" onclick="pullFromGoogleSheet(true)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">↻ Sync</button>
-          <button type="button" onclick="logout()" class="lg:hidden px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-bold">Sign Out</button>
+          <button type="button" onclick="logout()" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">Sign Out</button>
         </div>
       </header>
       <main id="main-view" class="p-4 sm:p-6 max-w-7xl w-full mx-auto"></main>
@@ -240,7 +240,16 @@
 
     function sanitizeEmployees(list) {
       const removedAdmins = new Set(["tapassen@lntecc.com", "jalgasbay.shamuratov@lntecc.com"]);
-      const filtered = (Array.isArray(list) ? list : []).filter(u => !removedAdmins.has(normalizeEmail(u.email)));
+      const filtered = (Array.isArray(list) ? list : [])
+        .filter(u => u && !removedAdmins.has(normalizeEmail(u.email)))
+        .map(u => ({
+          id: String(u.id || ("USR-" + Math.random().toString(36).slice(2, 7))),
+          name: String(u.name || "").trim(),
+          email: normalizeEmail(u.email),
+          phone: String(u.phone || "").trim(),
+          role: ADMIN_EMAILS.includes(normalizeEmail(u.email)) ? "Admin" : (u.role || "Employee"),
+          pin: String(u.pin ?? "").trim()
+        }));
       if (!filtered.some(u => normalizeEmail(u.email) === "kunal.sarkar1@lntecc.com")) {
         filtered.unshift(DEFAULT_USERS[0]);
       }
@@ -284,10 +293,4 @@
         combineAssign: "Combine & Assign Selected", pendingQueue: "Pending Approval Queue",
         poolHint: "Check similar trips to pool multiple requests onto the same vehicle.",
         noPending: "No pending requests right now.", noTrips: "No trips recorded yet.",
-        thRequest: "Request", thRoute: "Route", thVehicle: "Vehicle / Driver", thStatus: "Status", thActions: "Actions"
-      },
-      ru: {
-        dashboard: "Панель администратора", approvals: "Согласование заявок", mapView: "Живая карта",
-        fleet: "Транспорт и IVMS", book: "Заказать поездку", compliance: "Журнал соответствия",
-        statements: "Месячные отчеты", users: "Пользователи", myrequests: "Мои поездки",
-        driver: "Назначенные поездки", pendingApproval: "Ожидают одобрения", ac
+        thRequest: "Request", thRoute: "Route", thVehicle: "V
