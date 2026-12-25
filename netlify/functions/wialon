@@ -1,4 +1,3 @@
-```javascript
 // Netlify Serverless Function proxy for Wialon (my.fms.uz) to bypass browser CORS
 // Returns live GPS coordinates (lat, lng, speed, timestamp) for all avl_unit vehicles.
 // MiCODUS vehicles are intentionally left untouched.
@@ -82,4 +81,3 @@ exports.handler = async function (event) {
     };
   }
 };
-```
